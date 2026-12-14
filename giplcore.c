@@ -76,7 +76,7 @@ _Bool isPoolInOrder(int i)
         (makeTimeFromYMDHMS(CuWishPool[i].startY,CuWishPool[i].startM,CuWishPool[i].startD,poolEndHour(CuWishPool[i].half),0,0)>=
             makeTimeFromYMDHMS(CuWishPool[i].endY,CuWishPool[i].endM,CuWishPool[i].endD,poolEndHour(CuWishPool[i].half),0,0))||
         ((makeTimeFromYMDHMS(CuWishPool[i].endY,CuWishPool[i].endM,CuWishPool[i].endD,poolEndHour(CuWishPool[i].half),0,0)>
-            makeTimeFromYMDHMS(CuWishPool[i+1].startY,CuWishPool[i+1].startM,CuWishPool[i+1].startD,poolEndHour(CuWishPool[i].half),0,0))&&
+            makeTimeFromYMDHMS(CuWishPool[i+1].startY,CuWishPool[i+1].startM,CuWishPool[i+1].startD,poolEndHour(CuWishPool[i+1].half),0,0))&&
             ((CuWishPool[i].half%10)<(CuWishPool[i+1].half%10)))) 
     {
         return 1;
