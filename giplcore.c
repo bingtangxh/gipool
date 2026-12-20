@@ -17,6 +17,7 @@ int partition(int days[],int indices[],int low,int high);
 void quickSort(int days[],int indices[],int low,int high);
 void arrangeByDaysPassedSinceLastUp(void);
 int poolEndHour(uint8_t half);
+int poolStartHour(uint8_t half);
 PoolLinkList createPoolNode(const WishPoolType WishPool1);
 
 unsigned short shortmonth_to_number(const char* mon)
@@ -63,25 +64,73 @@ _Bool convertCompileTime(char* date)
 
 _Bool isPoolInOrder(int i)
 {
+    _Bool result=0;
+    time_t a=makeTimeFromYMDHMS(CuWishPool[i].startY,CuWishPool[i].startM,CuWishPool[i].startD,poolStartHour(CuWishPool[i].half),0,0);
+    time_t b=makeTimeFromYMDHMS(CuWishPool[i].endY,CuWishPool[i].endM,CuWishPool[i].endD,poolEndHour(CuWishPool[i].half),0,0);
     // 该函数要求 ( 0<=i && i+1<(int)poolCount )
     // 20 用于标识这是前瞻公布的混池，尚不明确具体是上半还是下半
     // 所以检测顺序的时候排除 half 是 20 的卡池或者下一个卡池的 half 是 20 的卡池
     if(CuWishPool[i].half==MIXED_POOL_PREVIEW||CuWishPool[i+1].half==MIXED_POOL_PREVIEW) return 0;
-    if((CuWishPool[i].major>CuWishPool[i+1].major)||
-        ((CuWishPool[i].major==CuWishPool[i+1].major)&&(CuWishPool[i].minor>CuWishPool[i+1].minor))||
-        ((CuWishPool[i].major<CuWishPool[i+1].major)&&(CuWishPool[i+1].minor>0))||
-        (!((CuWishPool[i].major<CuWishPool[i+1].major)||
-            ((CuWishPool[i].major==CuWishPool[i+1].major)&&(CuWishPool[i].minor<CuWishPool[i+1].minor)))&&
-            ((CuWishPool[i].half%10)>(CuWishPool[i+1].half%10)))||
-        (makeTimeFromYMDHMS(CuWishPool[i].startY,CuWishPool[i].startM,CuWishPool[i].startD,poolEndHour(CuWishPool[i].half),0,0)>=
-            makeTimeFromYMDHMS(CuWishPool[i].endY,CuWishPool[i].endM,CuWishPool[i].endD,poolEndHour(CuWishPool[i].half),0,0))||
-        ((makeTimeFromYMDHMS(CuWishPool[i].endY,CuWishPool[i].endM,CuWishPool[i].endD,poolEndHour(CuWishPool[i].half),0,0)>
-            makeTimeFromYMDHMS(CuWishPool[i+1].startY,CuWishPool[i+1].startM,CuWishPool[i+1].startD,poolEndHour(CuWishPool[i+1].half),0,0))&&
-            ((CuWishPool[i].half%10)<(CuWishPool[i+1].half%10)))) 
+    if(
+        (CuWishPool[i].major>CuWishPool[i+1].major) // 上一卡池大版本大于下一卡池大版本
+        ||
+        ((CuWishPool[i].major==CuWishPool[i+1].major)&&(CuWishPool[i].minor>CuWishPool[i+1].minor)) // 上一卡池大版本等于下一卡池大版本且上一卡池小版本大于下一卡池小版本
+        ||
+        ((CuWishPool[i].major<CuWishPool[i+1].major)&&(CuWishPool[i+1].minor>0)) // 上一卡池大版本小于下一卡池大版本没问题，但是下一卡池小版本大于 0
+        )
     {
-        return 1;
+        printf("Wrong pool sequence: %d.%d.%d version greater than %d.%d.%d\n",
+            CuWishPool[i].major,CuWishPool[i].minor,CuWishPool[i].half,
+            CuWishPool[i+1].major,CuWishPool[i+1].minor,CuWishPool[i+1].half);
+        result=1;       
     }
-    return 0;
+    if(
+        !
+        (
+        (CuWishPool[i].major<CuWishPool[i+1].major) 
+        ||
+        ((CuWishPool[i].major==CuWishPool[i+1].major)&&(CuWishPool[i].minor<CuWishPool[i+1].minor))
+        )
+        &&
+        ((CuWishPool[i].half%10)>(CuWishPool[i+1].half%10))
+    ) // 版本相同（版本大于的情况在上面已被“或”为真），这里则要求不小于才为真，所以只能相同，然后相同时“半”分前者大于后者
+        
+    {
+        printf("Wrong pool sequence: %d.%d.%d half greater than %d.%d.%d\n",
+            CuWishPool[i].major,CuWishPool[i].minor,CuWishPool[i].half,
+            CuWishPool[i+1].major,CuWishPool[i+1].minor,CuWishPool[i+1].half);
+        result=1;
+    }
+    if(
+        makeTimeFromYMDHMS(CuWishPool[i].startY,CuWishPool[i].startM,CuWishPool[i].startD,poolStartHour(CuWishPool[i].half),0,0)>=
+        makeTimeFromYMDHMS(CuWishPool[i].endY,CuWishPool[i].endM,CuWishPool[i].endD,      poolEndHour(CuWishPool[i].half),0,0)
+    ) //  卡池的开始时间大于等于结束时间
+        
+    {
+        printf("Wrong pool sequence: %d.%d.%d start time greater than or equal to its end time\n",
+            CuWishPool[i].major,CuWishPool[i].minor,CuWishPool[i].half);
+        result=1;
+    }
+
+
+    if(
+        (
+            makeTimeFromYMDHMS(CuWishPool[i].endY,CuWishPool[i].endM,CuWishPool[i].endD,poolEndHour(CuWishPool[i].half),0,0)>
+            makeTimeFromYMDHMS(CuWishPool[i+1].startY,CuWishPool[i+1].startM,CuWishPool[i+1].startD,poolStartHour(CuWishPool[i+1].half),0,0)
+        )
+        &&
+        (
+            (CuWishPool[i].half%10)<(CuWishPool[i+1].half%10)
+        )
+    ) // 上一卡池的结束时间大于下一卡池的开始时间并且上一卡池的半版本小于下一卡池的半版本
+    
+    {
+        printf("Wrong pool sequence: %d.%d.%d end time greater than %d.%d.%d start time\n",
+            CuWishPool[i].major,CuWishPool[i].minor,CuWishPool[i].half,
+            CuWishPool[i+1].major,CuWishPool[i+1].minor,CuWishPool[i+1].half);
+        result=1;
+    }
+    return result;
 }
 
 void initDynamicThings(void)
@@ -155,17 +204,15 @@ int checkIntegrity(void)
             continue;
         }
         if(CuCharMap[i1].id!=(int)(i1-excludedPoolIndex)) {
-            errorlevel++;
+            printf("Error: Character ID mismatch: %d != %d\n",CuCharMap[i1].id,(int)(i1-excludedPoolIndex));
             excludedPoolIndex++;
             continue;
         }
     }
 
     for(i=0; i+1<(int)poolCount; i++) {
-        if(isPoolInOrder(i)) {
-            // 此处的函数是看时间顺序
-            errorlevel++;
-        }
+        isPoolInOrder(i);
+        // 这里提示的卡池编号是从 1 开始数的
     }
 
     return errorlevel;
@@ -382,7 +429,21 @@ int poolEndHour(uint8_t half)
     case 2:
         return 15;
     case 3:
-        return 0;
+        return 15;
+    default:
+        return INT_MIN;
+    }
+}
+
+int poolStartHour(uint8_t half)
+{
+    switch(half%10) {
+    case 1:
+        return 11;
+    case 2:
+        return 18;
+    case 3:
+        return 18;
     default:
         return INT_MIN;
     }

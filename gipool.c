@@ -154,7 +154,6 @@ void freeAllTrackedAllocations(void)
 int main(int argc,char** argv)
 {
     int i=0;
-
     initConsole();
     if(argc>1) {
         
@@ -182,11 +181,9 @@ int main(int argc,char** argv)
             }
         }
     }
-
     initDynamicThings();
     printCompileTime();
     ENDL;
-    printf("Count of characters and pool info with errors: %d",checkIntegrity());
     printTestInfo();
     ENDL;
     mainMenu();
@@ -205,8 +202,9 @@ void printTestInfo(void)
 #pragma warning(disable: 4996)
     GetVersionExA(&osvi);
 #pragma warning(default: 4996)
-    printf("\n\nCurrent Windows Build: %d",osvi.dwBuildNumber);
+    printf("Current Windows Build: %d",osvi.dwBuildNumber);
 #endif
+    checkIntegrity();
 }
 
 void exitDuetoFatalError(const int code,const char* message,const int id)

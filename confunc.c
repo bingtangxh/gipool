@@ -134,8 +134,7 @@ void printCompileTime(void)
 {
     char date[DATE_LENGTH]=__DATE__;
     convertCompileTime(date);
-    printf("Compiled at %s %s",date,__TIME__);
-    ENDL;
+    printf("Compiled at %s %s\n",date,__TIME__);
 }
 
 int typeMenu(const wchar_t* menuItems[],int itemCount,const wchar_t* title)
