@@ -1,4 +1,4 @@
-name: build windows msbuild
+name: build all platforms
 
 on:
   push:
@@ -10,7 +10,34 @@ permissions:
   contents: write
 
 jobs:
-  build:
+  build_unix:
+    name: Build ${{ matrix.os }}
+    strategy:
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build
+        run: make
+
+      - name: Strip binary
+        run: strip gipool || true
+
+      - name: Rename output
+        run: |
+          OS_NAME=$(uname | tr '[:upper:]' '[:lower:]')
+          mv gipool gipool_${OS_NAME}
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: gipool-${{ matrix.os }}
+          path: gipool_*
+
+  build_windows:
+    name: Build Windows ${{ matrix.arch }}
     runs-on: windows-2022
     strategy:
       matrix:
@@ -43,11 +70,10 @@ jobs:
         uses: ilammy/msvc-dev-cmd@v1
         with:
           arch: ${{ matrix.msvc_arch }}
-          sdk:  ${{ matrix.sdk }}
+          sdk: ${{ matrix.sdk }}
 
       - name: Build with MSBuild
-        run: |
-          msbuild gipool.vcxproj /p:Configuration=Release /p:Platform=${{ matrix.platform }} /p:OutDir=.\ /p:OutputPath=.\
+        run: msbuild gipool.vcxproj /p:Configuration=Release /p:Platform=${{ matrix.platform }} /p:OutDir=.\ /p:OutputPath=.\
 
       - name: Locate signtool.exe
         id: signtool
@@ -86,7 +112,7 @@ jobs:
           $pfxPath = "$env:RUNNER_TEMP\codesign.pfx"
           [IO.File]::WriteAllBytes($pfxPath, $bytes)
           "pfxPath=$pfxPath" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
-      
+
       - name: Sign EXE
         if: ${{ env.SIGNING_PFX_BASE64 != '' && steps.signtool.outputs.found == 'true' }}
         shell: pwsh
@@ -101,12 +127,10 @@ jobs:
             /td sha256 `
             "$exe"
 
-          # 只要"有签名"即可：用 Get-AuthenticodeSignature 看是否 Signed
           $sig = Get-AuthenticodeSignature -FilePath $exe
           Write-Host "Signature status: $($sig.Status)"
           if ($sig.Status -eq 'NotSigned') { throw "File is not signed" }
 
-          # verify /pa 可能因为根不受信而返回 1；不让它中断流水线
           & "$env:SIGNTOOL_PATH" verify /pa "$exe"
           if ($LASTEXITCODE -ne 0) {
             Write-Warning "signtool verify failed (likely untrusted root on runner). Keeping build because signing succeeded."
@@ -114,8 +138,7 @@ jobs:
           }
 
       - name: Rename EXE
-        run: |
-          ren gipool.exe gipool_${{ matrix.arch }}.exe
+        run: ren gipool.exe gipool_${{ matrix.arch }}.exe
 
       - name: Upload artifact
         uses: actions/upload-artifact@v4
@@ -123,18 +146,24 @@ jobs:
           name: gipool-${{ matrix.arch }}-windows
           path: gipool_${{ matrix.arch }}.exe
 
-      - name: Prepare release
-        if: startsWith(github.ref, 'refs/tags/')
-        run: |
-          ren gipool_${{ matrix.arch }}.exe gipool_${{ github.ref_name }}_${{ matrix.arch }}.exe
+  release:
+    name: Publish release
+    if: startsWith(github.ref, 'refs/tags/')
+    needs: [build_unix, build_windows]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download all build artifacts
+        uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
 
       - name: Create release
-        if: startsWith(github.ref, 'refs/tags/')
         uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ github.ref_name }}
           name: ${{ github.ref_name }}
-          files: gipool_${{ github.ref_name }}_${{ matrix.arch }}.exe
+          files: dist/*
           generate_release_notes: false
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
