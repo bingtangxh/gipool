@@ -28,6 +28,8 @@ jobs:
             platform: ARM
             msvc_arch: x64_ARM
             sdk: 10.0.18362.0
+    env:
+      SIGNING_PFX_BASE64: ${{ secrets.SIGNING_PFX_BASE64 }}
     steps:
       - uses: actions/checkout@v4
 
@@ -48,6 +50,7 @@ jobs:
           msbuild gipool.vcxproj /p:Configuration=Release /p:Platform=${{ matrix.platform }} /p:OutDir=.\ /p:OutputPath=.\
 
       - name: Decode PFX from Secrets
+        if: ${{ env.SIGNING_PFX_BASE64 != '' }}
         shell: pwsh
         run: |
           $pfxB64 = "${{ secrets.SIGNING_PFX_BASE64 }}"
@@ -85,6 +88,7 @@ jobs:
           "SIGNTOOL_PATH=$($signtool.FullName)" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
       
       - name: Sign EXE
+        if: ${{ env.SIGNING_PFX_BASE64 != '' }}
         shell: pwsh
         run: |
           $exe = "gipool.exe"
