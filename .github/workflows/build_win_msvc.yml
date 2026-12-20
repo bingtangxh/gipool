@@ -50,19 +50,9 @@ jobs:
         run: |
           cl.exe /nologo /O1 /W3 /Z7 /GF /FS /EHsc /MT /utf-8 gipool.c gipool.res /link /OUT:gipool_${{ matrix.arch }}.exe
 
-      - name: Decode PFX from Secrets
-        if: ${{ env.SIGNING_PFX_BASE64 != '' }}
-        shell: pwsh
-        run: |
-          $pfxB64 = "${{ secrets.SIGNING_PFX_BASE64 }}"
-          if ([string]::IsNullOrWhiteSpace($pfxB64)) { throw "SIGNING_PFX_BASE64 is empty" }
-          $bytes = [Convert]::FromBase64String($pfxB64)
-          $pfxPath = "$env:RUNNER_TEMP\codesign.pfx"
-          [IO.File]::WriteAllBytes($pfxPath, $bytes)
-          "pfxPath=$pfxPath" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
-      
       - name: Locate signtool.exe
         id: signtool
+        if: ${{ env.SIGNING_PFX_BASE64 != '' }}
         shell: pwsh
         run: |
           $candidates = @(
@@ -78,18 +68,28 @@ jobs:
             if ($signtool) { break }
           }
 
-          if (-not $signtool) {
-            Write-Host "signtool.exe not found under Windows Kits. Dumping common locations:"
-            Get-ChildItem -Path "${env:ProgramFiles(x86)}\Windows Kits" -Recurse -File -Filter "signtool.exe" -ErrorAction SilentlyContinue |
-              ForEach-Object { Write-Host $_.FullName }
-            throw "signtool.exe not found"
+          if ($signtool) {
+            Write-Host "signtool: $($signtool.FullName)"
+            "SIGNTOOL_PATH=$($signtool.FullName)" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+            "found=true" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+          } else {
+            Write-Warning "signtool.exe not found under Windows Kits. Skipping PFX decoding and signing."
+            "found=false" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
           }
 
-          Write-Host "signtool: $($signtool.FullName)"
-          "SIGNTOOL_PATH=$($signtool.FullName)" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+      - name: Decode PFX from Secrets
+        if: ${{ env.SIGNING_PFX_BASE64 != '' && steps.signtool.outputs.found == 'true' }}
+        shell: pwsh
+        run: |
+          $pfxB64 = "${{ secrets.SIGNING_PFX_BASE64 }}"
+          if ([string]::IsNullOrWhiteSpace($pfxB64)) { throw "SIGNING_PFX_BASE64 is empty" }
+          $bytes = [Convert]::FromBase64String($pfxB64)
+          $pfxPath = "$env:RUNNER_TEMP\codesign.pfx"
+          [IO.File]::WriteAllBytes($pfxPath, $bytes)
+          "pfxPath=$pfxPath" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
       
       - name: Sign EXE
-        if: ${{ env.SIGNING_PFX_BASE64 != '' }}
+        if: ${{ env.SIGNING_PFX_BASE64 != '' && steps.signtool.outputs.found == 'true' }}
         shell: pwsh
         run: |
           $exe = "gipool_${{ matrix.arch }}.exe"
