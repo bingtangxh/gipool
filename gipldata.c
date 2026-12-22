@@ -274,6 +274,8 @@ CharMapType const CharMap[]={
     ,{123,L"瓦列里","Valeriy",ELECTRO,4}
     ,{124,L"安娜丝塔夏","Anastasya",CRYO,5}
     ,{125,L"达妮卡","Danica",ELECTRO,5}
+    ,{126,L"萍末","Pingmo",HYDRO,5}
+    ,{127,L"青枰","Qingping",CRYO,4}
     
     // 测试时将这个 123 改为 364 进行测试，只是瓦列里尚未进入卡池，仅仅是官方发布了立绘介绍，
     // 所以刚好用这个来测试程序哪些功能逻辑会在 index<=charCount 但是 id>charCount 的情况下误判断为不正确的参数
